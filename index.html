@@ -147,6 +147,10 @@ input[type=file]{font-size:15px;max-width:100%}
 .meals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:16px;align-items:start}
 .meals .card h3{margin-bottom:4px}.meals .card h3 small{margin-inline-start:auto;font-size:14px;font-weight:600;color:var(--mut)}
 .meals .card .list{margin:0 -16px 10px}
+.mgoal{display:grid;gap:8px;background:var(--fill);border-radius:14px;padding:12px;margin:8px 0}
+.mgoal p{margin:0;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
+.mgoal div>span{display:flex;justify-content:space-between;gap:8px;font-size:14px}.mgoal div>span b{font-variant-numeric:tabular-nums}
+.mgoal .bar{margin-top:4px}
 .week7{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:18px}
 .week7 h4{margin:0;font-size:14px;font-weight:600}.week7 p{margin:0 0 6px;font-size:13px;color:var(--mut)}
 .w7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;height:84px;align-items:end}
@@ -297,7 +301,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   <div class="meals" id="fMeals"></div>
   <div class="card" style="margin-top:16px"><h3 id="fWeekT">7 derniers jours</h3><div class="week7" id="fWeek"></div></div>
   <div class="grid">
-    <div class="card"><h3>Repères par jour</h3><p class="small muted" style="margin-top:0">Facultatif. Entre ceux donnés par ta diététicienne ou les tiens : les jauges s'y comparent. Laisse vide pour suivre seulement les totaux.</p><div class="fields" id="fGoals"></div></div>
+    <div class="card"><h3>Repères par jour</h3><p class="small muted" style="margin-top:0">Pour toute la journée, facultatif. Pour un repas précis, utilise le bouton « Repère » de ce repas. Entre ceux donnés par ta diététicienne ou les tiens : les jauges s'y comparent. Laisse vide pour suivre seulement les totaux.</p><div class="fields" id="fGoals"></div></div>
     <div class="sec"><div class="bar-row"><h3 class="grow" style="margin:0 4px">Mes aliments</h3><button class="btn sm ghost" data-fnew>Créer</button></div><ul class="list" id="fMine"></ul></div>
   </div>
   <p class="small muted" style="margin-top:18px">Féculents et légumes sont comptés en grammes dans l'assiette (pâtes, riz, pain, pommes de terre, légumes secs d'un côté, légumes de l'autre, fruits à part). Pour un plat composé, indique toi-même leur part. Choisis « cru » ou « cuit » selon le moment où tu pèses. Valeurs moyennes : <a href="https://doi.org/10.5281/zenodo.17550133" target="_blank" rel="noopener">Anses, table Ciqual 2025</a> (CC BY 4.0, adaptée).</p>
@@ -577,7 +581,7 @@ async function del(col,id){
   data[col].delete(id);render();
   if(db){try{await db.collection(col).doc(id).delete()}catch(e){dbErr(e)}}else localSave()}
 async function saveProfiles(){
-  if(db){try{await db.doc('meta/profiles').set({profiles:JSON.parse(JSON.stringify(profiles))})}catch(e){dbErr(e)}}else localSave();render()}
+  if(db){try{await db.doc('meta/profiles').set({profiles:JSON.parse(JSON.stringify(profiles))})}catch(e){dbErr(e);render();return false}}else localSave();render();return true}
 function dbErr(e){
   if(e?.code==='invalid_argument'){readOnly=true;setStatus('Tu as ce carnet en lecture seule.')}
   else if(e?.code==='quota_exceeded')toast('Stockage plein : supprime quelques éléments.');
@@ -597,7 +601,7 @@ async function boot(){
     data[c]=new Map(snap.docs.map(d=>[d.id,{...d.data(),id:d.id}]));
     if(!snap.metadata.fromCache){loaded.add(c);done(c)}render()},
     ()=>{done(c);setStatus("Une partie des données n'a pas pu être chargée.")}));
-  db.doc('meta/profiles').onSnapshot(s=>{if(s.exists&&Array.isArray(s.data().profiles))profiles=s.data().profiles.map(p=>({...p,weekly:{...p.weekly}}));if(!s.metadata.fromCache)done('meta');render()},()=>done('meta'));
+  db.doc('meta/profiles').onSnapshot(s=>{if(s.exists&&Array.isArray(s.data().profiles))profiles=s.data().profiles.map(p=>({...p,weekly:{...p.weekly}}));if(!s.metadata.fromCache){loaded.add('meta');done('meta')};render()},()=>done('meta'));
 }
 
 /* ---------- navigation ---------- */
@@ -875,6 +879,19 @@ const sumVals=its=>its.reduce((a,i)=>{const x=itemVals(i);for(const k in x)a[k]+
 const dayItems=(w,d)=>data.meals.get(mealId(w,d))?.items||[];
 const dayTot=(w,d)=>sumVals(dayItems(w,d));
 function foodBars(t){const g=prof().food||{};return FM.map(([k,l,u,c])=>{const o=num(g[k]);return `<div><span><i class="fdot" style="background:${c}"></i>${l}</span><b>${n0(t[k])}<small> ${u}</small></b>${o?`<div class="bar" style="margin:4px 0"><i style="width:${Math.min(100,t[k]/o*100)}%;background:${c}"></i></div><em>sur ${n0(o)} ${u}</em>`:''}</div>`}).join('')}
+/* repère par repas (profil.foodM) : chiffres facultatifs et consigne libre */
+const mealGoal=m=>prof().foodM?.[m]||{};
+const hasGoal=g=>!!g.t||FM.some(([k])=>num(g[k]));
+function mealGoalBox(m,s){const g=mealGoal(m);if(!hasGoal(g))return'';
+  return `<div class="mgoal">${g.t?`<p>${esc(g.t)}</p>`:''}${FM.filter(([k])=>num(g[k])).map(([k,l,u,c])=>`<div><span>${l}<b>${n0(s[k])} / ${n0(num(g[k]))} ${u}</b></span><div class="bar"><i style="width:${Math.min(100,s[k]/num(g[k])*100)}%;background:${c}"></i></div></div>`).join('')}</div>`}
+function fGoal(m){if(!foodReady())return;const g=mealGoal(m);fctx={goal:m,who};
+  $('#fdlgBody').innerHTML=`<form class="fd" id="fGoalForm" style="padding:16px"><div class="hd"><h2>Repère : ${MEALS.find(x=>x[0]===m)[1].toLowerCase()}</h2></div>
+  <p class="small muted" style="margin:0">Pour ${esc(prof().name)}, valable tous les jours. Remplis seulement ce que ta diététicienne t'a donné.</p>
+  <label class="f"><span>Consigne</span><textarea name="t" placeholder="Ex. : 1 part de féculents, la moitié de l'assiette en légumes, 1 fruit">${esc(g.t)}</textarea></label>
+  <div class="fields">${FM.map(([k,l,u])=>`<label class="f"><span>${l} (${u})</span><input type="text" inputmode="decimal" name="${k}" value="${esc(g[k]?plain(g[k]):'')}" autocomplete="off"></label>`).join('')}</div>
+  <div class="actions">${hasGoal(g)?'<button type="button" class="btn danger sm" data-fgdel>Effacer</button>':''}<span class="grow"></span><button type="button" class="btn ghost" data-fclose>Annuler</button><button class="btn">Enregistrer</button></div></form>`;
+  fopen()}
+async function saveGoal(w,m,g){const p=profiles.find(x=>x.id===w);if(!p)return;p.foodM={...(p.foodM||{})};if(hasGoal(g))p.foodM[m]=g;else delete p.foodM[m];$('#fdlg').close();if(await saveProfiles())toast(hasGoal(g)?'Repère enregistré':'Repère effacé')}
 function renderFood(){
   const its=dayItems(who,fday),tot=sumVals(its),d=daysTo(fday);
   $('#fDate').textContent=d===0?"Aujourd'hui":d===-1?'Hier':d===1?'Demain':fmtD(fday);
@@ -882,7 +899,7 @@ function renderFood(){
   $('#fMacro').textContent=its.length?`Aussi : ${n0(tot.c)} g de glucides, ${n0(tot.l)} g de lipides, ${n0(tot.fb)} g de fibres.`:'';
   const yest=ymd(addDays(parseD(fday),-1)),yi=dayItems(who,yest);
   $('#fMeals').innerHTML=MEALS.map(([m,l])=>{const mi=its.map((x,i)=>[x,i]).filter(([x])=>x.m===m),s=sumVals(mi.map(x=>x[0])),y=yi.filter(x=>x.m===m).length;
-    return `<div class="card"><h3>${l}${mi.length?`<small>${n0(s.k)} kcal · ${n0(s.p)} g prot.</small>`:''}</h3>${mi.length?`<ul class="list">${mi.map(([x,i])=>{const v=itemVals(x);return `<li class="row click" data-fitem="${i}"><div class="main"><div class="t">${esc(x.n)}</div><div class="s">${esc(n1(num(x.q)))} g · ${n1(v.p)} g prot.${v.f?` · ${n0(v.f)} g féculents`:''}${v.v?` · ${n0(v.v)} g légumes`:''}</div></div><div class="num">${n0(v.k)}</div></li>`}).join('')}</ul>`:''}<div class="bar-row" style="margin:8px 0 0"><button class="btn sm" data-fadd="${m}">Ajouter</button>${!mi.length&&y?`<button class="btn sm ghost" data-fcopy="${m}">Reprendre la veille (${y})</button>`:''}</div></div>`}).join('');
+    return `<div class="card"><h3>${l}${mi.length?`<small>${n0(s.k)} kcal · ${n0(s.p)} g prot.</small>`:''}</h3>${mealGoalBox(m,s)}${mi.length?`<ul class="list">${mi.map(([x,i])=>{const v=itemVals(x);return `<li class="row click" data-fitem="${i}"><div class="main"><div class="t">${esc(x.n)}</div><div class="s">${esc(n1(num(x.q)))} g · ${n1(v.p)} g prot.${v.f?` · ${n0(v.f)} g féculents`:''}${v.v?` · ${n0(v.v)} g légumes`:''}</div></div><div class="num">${n0(v.k)}</div></li>`}).join('')}</ul>`:''}<div class="bar-row" style="margin:8px 0 0"><button class="btn sm" data-fadd="${m}">Ajouter</button>${!mi.length&&y?`<button class="btn sm ghost" data-fcopy="${m}">Reprendre la veille (${y})</button>`:''}<button class="btn sm ghost" data-fgset="${m}">${hasGoal(mealGoal(m))?'Modifier le repère':'Repère'}</button></div></div>`}).join('');
   const days=[...Array(7)].map((_,i)=>ymd(addDays(parseD(fday),i-6))),T=days.map(x=>({d:x,n:dayItems(who,x).length,...dayTot(who,x)})),nn=T.filter(x=>x.n).length;
   $('#fWeekT').textContent=d===0?'7 derniers jours':'7 jours jusqu\'au '+fmtD(fday);
   $('#fWeek').innerHTML=FM.map(([k,l,u,c])=>{const mx=Math.max(1,...T.map(x=>x[k]));return `<div><h4>${l}</h4><p>${nn?`moyenne ${n0(T.reduce((a,x)=>a+x[k],0)/nn)} ${u} sur ${nn} jour${nn>1?'s':''} noté${nn>1?'s':''}`:'rien de noté'}</p><div class="w7">${T.map(x=>`<div title="${esc(fmtD(x.d))} : ${x.n?n0(x[k])+' '+u:'rien de noté'}"><i style="height:${x[k]/mx*62}px;background:${x.n?c:'var(--fill)'}"></i>${WD[(parseD(x.d).getDay()+6)%7][0].toUpperCase()}</div>`).join('')}</div></div>`}).join('');
@@ -909,7 +926,7 @@ function searchFoods(q){const rec=recentFoods();if(!q)return[...rec.values()].sl
 const PORT=[[/^oeuf.*(blanc)/,33,'1 blanc'],[/^oeuf.*(jaune)/,17,'1 jaune'],[/^oeuf/,55,'1 œuf'],[/^banane/,120,'1 banane'],[/^pomme(?! de terre)/,150,'1 pomme'],[/^(orange|poire|peche|nectarine)/,150,'1 fruit'],[/^kiwi/,80,'1 kiwi'],[/^(clementine|mandarine)/,60,'1 fruit'],[/^abricot/,45,'1 abricot'],[/^tomate cerise/,15,'1 tomate cerise'],[/^tomate/,120,'1 tomate'],[/^carotte/,100,'1 carotte'],[/^avocat/,140,'1 avocat'],[/^(yaourt|lait fermente)/,125,'1 pot'],[/^(fromage blanc|petit suisse|skyr)/,100,'1 petit pot'],[/^pain de mie/,28,'1 tranche'],[/^(pain|baguette)/,30,'1 tranche'],[/^biscotte/,8,'1 biscotte'],[/^croissant/,55,'1 croissant'],[/^(beurre|margarine)/,10,'1 noisette'],[/^huile/,10,'1 c. à soupe'],[/^(miel|confiture)/,20,'1 c. à soupe'],[/^(lait|jus|boisson|soda|biere|cafe|the)\b/,250,'1 grand verre'],[/^vin/,125,'1 verre'],[/^jambon/,45,'1 tranche'],[/^chocolat/,10,'1 carré'],[/^amande|^noix|^noisette/,30,'1 poignée']];
 const portion=z=>PORT.find(p=>p[0].test(z));
 const fopen=()=>{const d=$('#fdlg');if(!d.open)d.showModal()};
-function foodReady(){if(readOnly){toast('Lecture seule : modification impossible');return false}if(mode==='wait'||(db&&!(loaded.has('meals')&&loaded.has('foods')))){toast('Données en cours de chargement, réessaie dans un instant');return false}return true}
+function foodReady(){if(readOnly){toast('Lecture seule : modification impossible');return false}if(mode==='wait'||(db&&!(['meals','foods','meta'].every(c=>loaded.has(c))))){toast('Données en cours de chargement, réessaie dans un instant');return false}return true}
 function mealNow(){const h=new Date().getHours();return h<11?'pdj':h<15?'dej':h<18?'col':'din'}
 function fSearch(m,q=''){if(!foodReady())return;fctx={m:m||mealNow(),day:fday,who};
   $('#fdlgBody').innerHTML=`<div class="fd"><div class="hd"><h2>Ajouter un aliment</h2><button type="button" class="btn sm ghost" data-fclose>Terminé</button></div>
@@ -945,10 +962,12 @@ function fNew(f,name=''){if(!foodReady())return;fctx={...(fctx||{m:mealNow(),day
   <div class="fields" id="fMix"${f?.g==='M'?'':' hidden'}>${I('fs','Dont féculents (g)',f?.fs||'')}${I('vs','Dont légumes (g)',f?.vs||'')}</div>
   <div class="actions">${f?'<button type="button" class="btn danger sm" data-fdel>Supprimer</button>':''}<span class="grow"></span><button type="button" class="btn ghost" data-fclose>Annuler</button><button class="btn">Enregistrer</button></div></form>`;
   fopen()}
-document.addEventListener('click',async e=>{const t=e.target.closest('[data-fadd],[data-fday],[data-fitem],[data-fcopy],[data-fnew],[data-fedit],[data-fclose],[data-fpick],[data-fq],[data-fback],[data-frm],[data-fdel]');if(!t)return;const D=t.dataset;
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-fadd],[data-fday],[data-fitem],[data-fcopy],[data-fnew],[data-fedit],[data-fclose],[data-fpick],[data-fq],[data-fback],[data-frm],[data-fdel],[data-fgset],[data-fgdel]');if(!t)return;const D=t.dataset;
   if('fadd' in D)fSearch(D.fadd);
   else if('fday' in D){fday=ymd(addDays(parseD(fday),+D.fday));renderFood()}
   else if('fitem' in D){if(!foodReady())return;const x=dayItems(who,fday)[+D.fitem];if(x){fctx={m:x.m,day:fday,who,was:JSON.stringify(x)};fQty(structuredClone(x),+D.fitem)}}
+  else if('fgset' in D)fGoal(D.fgset);
+  else if('fgdel' in D)saveGoal(fctx.who,fctx.goal,{});
   else if('fcopy' in D){if(!foodReady())return;const y=dayItems(who,ymd(addDays(parseD(fday),-1))).filter(x=>x.m===D.fcopy);if(await saveDay(who,fday,[...dayItems(who,fday),...structuredClone(y)]))toast('Repas repris de la veille')}
   else if('fnew' in D){const inDlg=t.closest('dialog');if(!inDlg)fctx=null;else fctx.back=1;fNew(null,inDlg?$('#fq')?.value.trim():'')}
   else if('fedit' in D){const f=data.foods.get(D.fedit);if(f){fctx=null;fNew(structuredClone(f))}}
@@ -963,7 +982,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-fadd
 function fIdx(its){let i=fctx.edit;if(JSON.stringify(its[i])!==fctx.was)i=its.findIndex(x=>JSON.stringify(x)===fctx.was);if(i<0){$('#fdlg').close();toast('Cet aliment a changé entre-temps, rouvre-le')}return i}
 $('#fdlg').addEventListener('input',e=>{const id=e.target.id;if(id==='fq')fResults();else if(id==='fQ')fLive();else if(id==='fFq'||id==='fVq'){fctx.auto=false;fLive()}else if(id==='fNg')$('#fMix').hidden=e.target.value!=='M';else if(id==='fMeal'&&fctx)fctx.m=e.target.value});
 $('#fdlg').addEventListener('submit',async e=>{e.preventDefault();const F=e.target.elements;
-  if(e.target.id==='fQtyForm'){const q=num($('#fQ').value);if(!(q>0)){toast('Indique une quantité');return}const f=fctx.f,c=fctx,m=$('#fMeal').value;
+  if(e.target.id==='fGoalForm'){const g={};FM.forEach(([k])=>{const v=num(F[k].value);if(v>0)g[k]=v});const t=F.t.value.trim();if(t)g.t=t;await saveGoal(fctx.who,fctx.goal,g)}
+  else if(e.target.id==='fQtyForm'){const q=num($('#fQ').value);if(!(q>0)){toast('Indique une quantité');return}const f=fctx.f,c=fctx,m=$('#fMeal').value;
     const it={m,n:f.n,g:f.g||'A',b:[...f.b],fs:num(f.fs),vs:num(f.vs),q,fq:num($('#fFq').value),vq:num($('#fVq').value)};
     const its=[...dayItems(c.who,c.day)];if(c.edit!=null){const i=fIdx(its);if(i<0)return;its[i]=it;$('#fdlg').close()}else{its.push(it)}
     if(await saveDay(c.who,c.day,its)){toast(c.edit!=null?'Enregistré':'Ajouté : '+f.n);if(c.edit==null&&$('#fdlg').open)fSearch(m)}}
