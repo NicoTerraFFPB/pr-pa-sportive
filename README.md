@@ -9,4 +9,4 @@ Ce dépôt est une copie de l'artefact Claude « Prépa sportive », mise à jou
 
 `aliments.js` contient la base d'aliments (3 341 aliments, valeurs pour 100 g), adaptée de : Anses, table de composition nutritionnelle des aliments Ciqual 2025, [doi 10.5281/zenodo.17550133](https://doi.org/10.5281/zenodo.17550133), licence CC BY 4.0. Il doit rester à côté de `index.html`.
 
-Fonctions : suivi des repas (calories, protéines, féculents, légumes), import Strava (`activities.csv` de l'archive ou GPX), import Apple Santé (`export.zip`), agenda iPhone (`.ics` ou copier-coller depuis un Raccourci), export `.ics`, sauvegarde JSON.
+Fonctions : suivi des repas (calories, protéines, féculents, légumes), import Strava (`activities.csv` de l'archive ou GPX), import Apple Santé (`export.zip`), lecture d'une étiquette en photo (seulement dans Claude), agenda iPhone (`.ics` ou copier-coller depuis un Raccourci), export `.ics`, sauvegarde JSON.
