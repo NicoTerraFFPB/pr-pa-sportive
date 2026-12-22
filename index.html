@@ -152,7 +152,7 @@ input[type=file]{font-size:15px;max-width:100%}
 .mgoal p{margin:0;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
 .mgoal .eq{font-size:14px;border-top:1px solid var(--line);padding-top:8px}.mgoal .eq+.eq{border:0;padding-top:0}.mgoal em b{font-weight:600;color:var(--ink)}
 .mgoal div>span{display:flex;justify-content:space-between;gap:8px;font-size:14px}.mgoal div>span b{font-variant-numeric:tabular-nums}
-.mgoal .bar{margin-top:4px}.mgoal em{display:block;font-style:normal;font-size:13px;color:var(--mut)}
+.mgoal .bar{margin-top:4px}.bar.two{display:flex}.bar.two i{flex:none;border-radius:0}.mgoal em{display:block;font-style:normal;font-size:13px;color:var(--mut)}
 .photo{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.photo.busy{opacity:.6;pointer-events:none}.photo:focus-within{outline:3px solid var(--acc);outline-offset:2px}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .week7{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:18px}
@@ -326,7 +326,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   <div class="grid">
     <div class="sec"><div class="bar-row"><h3 class="grow" style="margin:0 4px">Mes aliments</h3><button class="btn sm ghost" data-fnew>Créer</button></div><ul class="list" id="fMine"></ul></div>
   </div>
-  <p class="small muted" style="margin-top:18px">Tout est en poids d'aliment dans l'assiette. L'équivalent nutritionnel d'un repère (≈) est une moyenne d'aliments courants ; dès que tu notes un aliment, ses vraies valeurs s'affichent. Cuit ou cru se règle dans le repère d'un repas. Pour un plat composé, indique à peu près ce qu'il contient. Valeurs moyennes : <a href="https://doi.org/10.5281/zenodo.17550133" target="_blank" rel="noopener">Anses, table Ciqual 2025</a> (CC BY 4.0, adaptée).</p>
+  <p class="small muted" style="margin-top:18px">Tout est en poids d'aliment dans l'assiette. L'équivalent nutritionnel d'un repère (≈) est une moyenne d'aliments courants ; dès que tu notes un aliment, ses vraies valeurs s'affichent. Dans les barres, la partie vive est le poids des aliments de la famille, la partie claire ce que les autres aliments du repas apportent (protéines, glucides ou lipides). Cuit ou cru se règle dans le repère d'un repas. Pour un plat composé, indique à peu près ce qu'il contient. Valeurs moyennes : <a href="https://doi.org/10.5281/zenodo.17550133" target="_blank" rel="noopener">Anses, table Ciqual 2025</a> (CC BY 4.0, adaptée).</p>
 </main></section>
 
 <section class="view" id="v-plan"><main class="wrap">
@@ -955,7 +955,16 @@ const noVals=x=>(x.b||[])[0]==null;
 const shortN=x=>x.n.split(/[,(]/)[0].trim();
 function mealBox(m,its){const g=mealGoal(m),t=sumFam(its,m),ks=FAMS[m].filter(k=>FAM0[m].includes(k)||num(g[k])||t[k]);if(!g.t&&!ks.length)return'';
   return `<div class="mgoal">${g.t?`<p>${esc(g.t)}</p>`:''}${ks.map(k=>{const [l,ex,c]=FAM[k],q=t[k]||0,o=num(g[k]),mi=its.filter(x=>famGrams(x,m)[k]);
-    return `<div><span><span><i class="fdot" style="background:${q?c:'var(--fill)'}"></i>${l}</span><b>${o?`${n0(q)} / ${n0(o)} g`:q?n0(q)+' g':'–'}</b></span>${o?`<div class="bar"><i style="width:${Math.min(100,q/o*100)}%;background:${c}"></i></div>`:''}${famLine(k,o,mi,ex)}</div>`}).join('')}${mealLine(m,its)}</div>`}
+    return `<div><span><span><i class="fdot" style="background:${q?c:'var(--fill)'}"></i>${l}</span><b>${o?`${n0(q)} / ${n0(o)} g`:q?n0(q)+' g':'–'}</b></span>${o?famBar(famProg(k,o,q,its,m),c):''}${famLine(k,o,mi,ex)}${o?famPlus(k,famProg(k,o,q,its,m)):''}</div>`}).join('')}${mealLine(m,its)}</div>`}
+/* avancement d'un repère. Les aliments de la famille comptent au poids : la quantité demandée fait toujours 100 %.
+   Les autres aliments du repas ajoutent le nutriment qu'ils apportent, rapporté à l'équivalent du repère : protéines vers p/sp, glucides vers f/sc, lipides vers sg.
+   Légumes, fruits et laitiers n'avancent qu'avec leur propre famille. */
+const FPLUS={p:'p',sp:'p',f:'c',sc:'c',sg:'l'};
+function famProg(k,o,q,its,m){const own=q/o*100,n=FPLUS[k],e=n&&famEq(k,o),r={own:Math.min(100,own),plus:0,g:0,from:[],n};if(!e||!e[n])return r;
+  its.filter(x=>!famGrams(x,m)[k]).forEach(x=>{const v=itemVals(x)[n];if(v<=0)return;r.g+=v;if(v/e[n]>=.03&&!r.from.includes(shortN(x)))r.from.push(shortN(x))});
+  r.plus=Math.max(0,Math.min(100-r.own,r.g/e[n]*100));return r}
+const famBar=(r,c)=>`<div class="bar two" role="img" aria-label="${Math.round(r.own+r.plus)} % du repère"><i style="width:${r.own}%;background:${c}"></i><i style="width:${r.plus}%;background:${c};opacity:.5"></i></div>`;
+const famPlus=(k,r)=>r.from.length?`<em>+ <b>${n0(r.g)} g ${NLAB[r.n]}</b> avec ${esc(r.from.join(', '))}</em>`:'';
 /* sous chaque famille : la vraie valeur de ce qui est noté, sinon l'équivalent moyen du repère */
 function famLine(k,o,mi,ex){if(!mi.length){let e=eqText(k,famEq(k,o));if(e&&(k==='f'||k==='p'))e+=k==='f'?` (pesés ${isCru(k)?'crus':'cuits'})`:` (pesé ${isCru(k)?'cru':'cuit'})`;return e||ex?`<em>${[ex,e].filter(Boolean).join(' · ')}</em>`:''}
   const s=mi.filter(x=>x.g!=='M'),v=sumVals(s),f=FMAIN[k],bad=mi.find(x=>cookClash(x,k));
