@@ -152,7 +152,7 @@ input[type=file]{font-size:15px;max-width:100%}
 .mgoal p{margin:0;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
 .mgoal .eq{font-size:14px;border-top:1px solid var(--line);padding-top:8px}.mgoal .eq+.eq{border:0;padding-top:0}.mgoal em b{font-weight:600;color:var(--ink)}
 .mgoal div>span{display:flex;justify-content:space-between;gap:8px;font-size:14px}.mgoal div>span b{font-variant-numeric:tabular-nums}
-.mgoal .bar{margin-top:4px}.bar.two{display:flex}.bar.two i{flex:none;border-radius:0}.mgoal em{display:block;font-style:normal;font-size:13px;color:var(--mut)}
+.mgoal .bar{margin-top:4px}.mgoal em{display:block;font-style:normal;font-size:13px;color:var(--mut)}
 .photo{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.photo.busy{opacity:.6;pointer-events:none}.photo:focus-within{outline:3px solid var(--acc);outline-offset:2px}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .week7{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:18px}
@@ -326,7 +326,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   <div class="grid">
     <div class="sec"><div class="bar-row"><h3 class="grow" style="margin:0 4px">Mes aliments</h3><button class="btn sm ghost" data-fnew>Créer</button></div><ul class="list" id="fMine"></ul></div>
   </div>
-  <p class="small muted" style="margin-top:18px">Tout est en poids d'aliment dans l'assiette. L'équivalent nutritionnel d'un repère (≈) est une moyenne d'aliments courants ; dès que tu notes un aliment, ses vraies valeurs s'affichent. Dans les barres, la partie vive est le poids des aliments de la famille, la partie claire ce que les autres aliments du repas apportent (protéines, glucides ou lipides). Cuit ou cru se règle dans le repère d'un repas. Pour un plat composé, indique à peu près ce qu'il contient. Valeurs moyennes : <a href="https://doi.org/10.5281/zenodo.17550133" target="_blank" rel="noopener">Anses, table Ciqual 2025</a> (CC BY 4.0, adaptée).</p>
+  <p class="small muted" style="margin-top:18px">Tu notes le poids de tes aliments, l'appli calcule ce qu'ils apportent. L'objectif de chaque barre vient des quantités de ta diététicienne : une moyenne d'aliments courants, puis les vraies valeurs de l'aliment choisi. Cuit ou cru se règle dans le repère d'un repas. Pour un plat composé, indique à peu près ce qu'il contient. Valeurs moyennes : <a href="https://doi.org/10.5281/zenodo.17550133" target="_blank" rel="noopener">Anses, table Ciqual 2025</a> (CC BY 4.0, adaptée).</p>
 </main></section>
 
 <section class="view" id="v-plan"><main class="wrap">
@@ -744,7 +744,7 @@ function renderHome(){
   $('#scoreWhen').textContent=F.ck?(F.ck.date===t?"aujourd'hui":'hier'):'';
   const sub=[...F.parts.slice(-5),...(F.loadS!=null?[['Charge (ratio '+F.ratio.toFixed(2).replace('.',',')+')',F.loadS]]:[])];
   $('#scoreSub').innerHTML=sub.length?sub.map(([l,v])=>`<div><b><span>${esc(l)}</span><span>${Math.round(v)}</span></b><div class="bar"><i style="width:${v}%;background:${scoreCol(v)}"></i></div></div>`).join(''):'<p class="small muted" style="margin:0">Remplis ton ressenti du jour (sommeil, énergie, courbatures) et enregistre tes séances avec l\'effort ressenti pour calculer ton score.</p>';
-  renderWatch();$('#foodHome').innerHTML=famBars(dayFam(who,t));
+  renderWatch();$('#foodHome').innerHTML=famBars(sumEst(dayItems(who,t)));
   // anneaux
   const R=[['course',88],['frontenis',66],['renfo',44]].filter(([k])=>showSport(k));if(R.length===2){R[1][1]=62}
   $('#rings').innerHTML=R.map(([k,r])=>{const g=num(wk[k]),n=w.by[k],c=2*Math.PI*r,f=g?Math.min(n/g,1):0;return `<circle cx="100" cy="100" r="${r}" fill="none" stroke="${SPORTS[k].c}" stroke-opacity=".22" stroke-width="18"/><circle class="ring-p" cx="100" cy="100" r="${r}" fill="none" stroke="${SPORTS[k].c}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-f)}" transform="rotate(-90 100 100)"/>`}).join('');
@@ -919,9 +919,8 @@ function famOf(x,m=x.m){const s=x.s;if(!s)return autoFam(x,m);if(s==='no'||FAMS[
 /* poids par famille d'un aliment ; un plat composé se répartit selon x.pt {p,f,v} en grammes */
 function famGrams(x,m=x.m){if(x.g==='M'){const t=x.pt||{};return m==='pdj'?{sp:num(t.p),sc:num(t.f)}:{p:num(t.p),f:num(t.f),v:num(t.v)}}const k=famOf(x,m);return k==='no'?{}:{[k]:num(x.q)}}
 const sumFam=(its,m)=>its.reduce((a,x)=>{const g=famGrams(x,m||x.m);for(const k in g)a[k]=(a[k]||0)+g[k];return a},{});
-const dayFam=(w,d)=>sumFam(dayItems(w,d),'dej');/* le total du jour utilise les familles du déjeuner */
 const noParts=x=>x.g==='M'&&!['p','f','v'].some(k=>num(x.pt?.[k]));
-function famBars(t){return FAMS.dej.filter(k=>FAM0.dej.includes(k)||t[k]).map(k=>`<div><span><i class="fdot" style="background:${FAM[k][2]}"></i>${FAM[k][0]}</span><b>${n0(t[k]||0)}<small> g</small></b></div>`).join('')}
+function famBars(v){return [['p','p'],['f','c'],['v','fb']].map(([k,n])=>`<div><span><i class="fdot" style="background:${FAM[k][2]}"></i>${NNAME[n]}</span><b>${n0(v[n])}<small> g</small></b></div>`).join('')}
 /* repère par repas (profil.foodM) : poids d'aliment par famille, facultatifs, et consigne libre t */
 const mealGoal=m=>prof().foodM?.[m]||{};
 const hasGoal=(m,g)=>!!g.t||FAMS[m].some(k=>num(g[k]));
@@ -949,27 +948,27 @@ function famEq(k,q,cru=isCru(k)){const L=(REP[(k==='f'||k==='p')&&cru?k+'cru':k]
 const k10=v=>n0(Math.round(v/10)*10);
 /* fourchette quand la famille est trop variée pour qu'une moyenne ait un sens (pain ou fruit, huile ou fromage frais) */
 function eqText(k,e){if(!e)return'';const m=FMAIN[k];return e.hi>e.lo*2.5&&k!=='v'?`${n0(e.lo)} à ${n0(e.hi)} g ${NLAB[m]} selon l'aliment`:`≈ ${n0(e[m])} g ${NLAB[m]}, ${k10(e.k)} kcal`}
-function goalEq(m){const g=mealGoal(m),E=FAMS[m].map(k=>famEq(k,num(g[k]))).filter(Boolean);if(!E.length)return null;return E.reduce((a,e)=>{for(const [n] of NM)a[n]+=e[n];return a},{k:0,p:0,c:0,l:0,fb:0})}
 const macroText=(t,r)=>`${r?k10(t.k):n0(t.k)} kcal, ${n0(t.p)} g de protéines, ${n0(t.c)} g de glucides, ${n0(t.l)} g de lipides`;
 const noVals=x=>(x.b||[])[0]==null;
 const shortN=x=>x.n.split(/[,(]/)[0].trim();
-function mealBox(m,its){const g=mealGoal(m),t=sumFam(its,m),ks=FAMS[m].filter(k=>FAM0[m].includes(k)||num(g[k])||t[k]);if(!g.t&&!ks.length)return'';
-  return `<div class="mgoal">${g.t?`<p>${esc(g.t)}</p>`:''}${ks.map(k=>{const [l,ex,c]=FAM[k],q=t[k]||0,o=num(g[k]),mi=its.filter(x=>famGrams(x,m)[k]);
-    return `<div><span><span><i class="fdot" style="background:${q?c:'var(--fill)'}"></i>${l}</span><b>${o?`${n0(q)} / ${n0(o)} g`:q?n0(q)+' g':'–'}</b></span>${o?famBar(famProg(k,o,q,its,m),c):''}${famLine(k,o,mi,ex)}${o?famPlus(k,famProg(k,o,q,its,m)):''}</div>`}).join('')}${mealLine(m,its)}</div>`}
-/* avancement d'un repère. Les aliments de la famille comptent au poids : la quantité demandée fait toujours 100 %.
-   Les autres aliments du repas ajoutent le nutriment qu'ils apportent, rapporté à l'équivalent du repère : protéines vers p/sp, glucides vers f/sc, lipides vers sg.
-   Légumes, fruits et laitiers n'avancent qu'avec leur propre famille. */
-const FPLUS={p:'p',sp:'p',f:'c',sc:'c',sg:'l'};
-function famProg(k,o,q,its,m){const own=q/o*100,n=FPLUS[k],e=n&&famEq(k,o),r={own:Math.min(100,own),plus:0,g:0,from:[],n};if(!e||!e[n])return r;
-  its.filter(x=>!famGrams(x,m)[k]).forEach(x=>{const v=itemVals(x)[n];if(v<=0)return;r.g+=v;if(v/e[n]>=.03&&!r.from.includes(shortN(x)))r.from.push(shortN(x))});
-  r.plus=Math.max(0,Math.min(100-r.own,r.g/e[n]*100));return r}
-const famBar=(r,c)=>`<div class="bar two" role="img" aria-label="${Math.round(r.own+r.plus)} % du repère"><i style="width:${r.own}%;background:${c}"></i><i style="width:${r.plus}%;background:${c};opacity:.5"></i></div>`;
-const famPlus=(k,r)=>r.from.length?`<em>+ <b>${n0(r.g)} g ${NLAB[r.n]}</b> avec ${esc(r.from.join(', '))}</em>`:'';
-/* sous chaque famille : la vraie valeur de ce qui est noté, sinon l'équivalent moyen du repère */
-function famLine(k,o,mi,ex){if(!mi.length){let e=eqText(k,famEq(k,o));if(e&&(k==='f'||k==='p'))e+=k==='f'?` (pesés ${isCru(k)?'crus':'cuits'})`:` (pesé ${isCru(k)?'cru':'cuit'})`;return e||ex?`<em>${[ex,e].filter(Boolean).join(' · ')}</em>`:''}
-  const s=mi.filter(x=>x.g!=='M'),v=sumVals(s),f=FMAIN[k],bad=mi.find(x=>cookClash(x,k));
-  return `<em>${mi.map(x=>esc(shortN(x))).join(', ')}${s.length&&!s.every(noVals)?` · <b>${n0(v[f])} g ${NLAB[f]}, ${n0(v.k)} kcal</b>${s.length<mi.length?' hors plat composé':''}`:''}</em>${bad?`<em style="color:#ffb340">Repère pesé ${isCru(k)?'cru':'cuit'}, mais ${esc(shortN(bad))} est noté ${cookState(bad)}.</em>`:''}`}
-function mealLine(m,its){const e=goalEq(m),v=its.length&&!its.every(noVals)?sumVals(its):null;return (v?`<p class="eq"><b>Dans l'assiette :</b> ${macroText(v)}</p>`:'')+(e?`<p class="eq muted"><b>Quantités du repère ≈</b> ${macroText(e,1)}</p>`:'')}
+/* une barre par nutriment ; la quantité d'aliment de la diététicienne sert à calculer l'objectif et reste écrite dessous.
+   Le laitier et les fruits n'ont pas de nutriment à eux : ils restent au poids, et seulement si un repère existe (toujours au petit-déjeuner). */
+const NUTF={p:'p',sp:'p',f:'c',sc:'c',v:'fb',sg:'l'},NNAME={p:'Protéines',c:'Glucides',fb:'Fibres',l:'Lipides'};
+const CONS={p:'de viande, poisson ou œufs',sp:"d'œufs ou autre source de protéines",f:'de féculents',sc:'de pain, fruits ou céréales',v:'de légumes',sg:'de matière grasse',sl:'de laitier',r:'de fruits'};
+/* aliment créé sans valeurs : estimé par la moyenne de sa famille */
+const estVals=x=>{if(!noVals(x)||x.g==='M')return itemVals(x);const k=famOf(x);return famEq(k,num(x.q))||itemVals(x)};
+const sumEst=its=>its.reduce((a,x)=>{const v=estVals(x);for(const k in a)a[k]+=v[k];return a},{k:0,p:0,c:0,l:0,fb:0});
+const itemText=x=>{const v=itemVals(x),L=[['p','protéines'],['c','glucides'],['l','lipides'],['fb','fibres']].filter(([n])=>v[n]>=.5).sort((a,b)=>v[b[0]]-v[a[0]]).slice(0,2);return [...L.map(([n,l])=>`${n0(v[n])} g ${l}`),n0(v.k)+' kcal'].join(' · ')};
+/* objectif du repas : moyenne d'aliments courants, puis les aliments réellement choisis ramenés à la quantité demandée.
+   Suivre exactement la consigne donne donc toujours 100 %, que l'aliment soit plus ou moins riche que la moyenne. */
+function mealTarget(m,its){const g=mealGoal(m),T={k:0,p:0,c:0,l:0,fb:0};let any=0;
+  FAMS[m].forEach(k=>{const o=num(g[k]),e=famEq(k,o);if(!e)return;any=1;const own=its.filter(x=>x.g!=='M'&&famOf(x,m)===k&&num(x.q)>0&&!cookClash(x,k));
+    NM.forEach(([n],i)=>{const L=own.filter(x=>(x.b||[])[i]!=null),q=L.reduce((a,x)=>a+num(x.q),0);T[n]+=q?L.reduce((a,x)=>a+itemVals(x)[n],0)/q*o:e[n]})});
+  return any?T:null}
+function mealBox(m,its){const g=mealGoal(m),t=sumFam(its,m),T=mealTarget(m,its),v=sumEst(its),ks=FAMS[m].filter(k=>FAM0[m].includes(k)||num(g[k])||(its.length&&'pfv'.includes(k)));if(!g.t&&!ks.length)return'';
+  return `<div class="mgoal">${g.t?`<p>${esc(g.t)}</p>`:''}${ks.map(k=>{const n=NUTF[k],o=num(g[k]),q=t[k]||0,c=FAM[k][2],has=n?v[n]:q,to=o?(n?T?.[n]:o):0,bad=its.find(x=>x.g!=='M'&&famOf(x,m)===k&&cookClash(x,k));
+    return `<div><span><span><i class="fdot" style="background:${has>0?c:'var(--fill)'}"></i>${n?NNAME[n]:FAM[k][0]}</span><b>${to?`${n0(has)} / ${n0(to)} g`:its.length?n0(has)+' g':'–'}</b></span>${to?`<div class="bar" role="img" aria-label="${Math.round(Math.min(1,has/to)*100)} %"><i style="width:${Math.min(100,has/to*100)}%;background:${c}"></i></div>`:''}${o&&n?`<em>Consigne : ${n0(o)} g ${CONS[k]}${k==='f'||k==='p'?isCru(k)?', pesés crus':', pesés cuits':''}${q?` (${n0(q)} g notés)`:''}</em>`:''}${bad?`<em style="color:#ffb340">Consigne pesée ${isCru(k)?'cru':'cuit'}, mais ${esc(shortN(bad))} est noté ${cookState(bad)}.</em>`:''}</div>`}).join('')}${mealLine(its,v,T)}</div>`}
+function mealLine(its,v,T){const e=its.filter(x=>noVals(x)&&x.g!=='M'&&famEq(famOf(x),1)).map(shortN);return its.length||T?`<p class="eq"><b>Énergie :</b> ${n0(v.k)} kcal${T?` <span class="muted">(les quantités de la consigne en font environ ${k10(T.k)})</span>`:''}</p>${e.length?`<p class="eq muted">Estimé d'après des aliments proches : ${esc(e.join(', '))}.</p>`:''}`:''}
 function fGoal(m){if(!foodReady())return;const g=mealGoal(m);fctx={goal:m,who};
   $('#fdlgBody').innerHTML=`<form class="fd" id="fGoalForm" style="padding:16px"><div class="hd"><h2>Repère : ${MEALS.find(x=>x[0]===m)[1].toLowerCase()}</h2></div>
   <p class="small muted" style="margin:0">Pour ${esc(prof().name)}, valable tous les jours. Note les quantités d'aliments données par ta diététicienne, et laisse vide le reste.</p>
@@ -985,15 +984,15 @@ function week7(T,ms){const nn=T.filter(x=>x.n).length;return ms.map(([k,l,u,c])=
 function renderFood(){
   const its=dayItems(who,fday),d=daysTo(fday);
   $('#fDate').textContent=d===0?"Aujourd'hui":d===-1?'Hier':d===1?'Demain':fmtD(fday);
-  $('#fTot').innerHTML=famBars(sumFam(its,'dej'));
-  const gm=MEALS.filter(([m])=>goalEq(m)),ge=gm.reduce((a,[m])=>{const e=goalEq(m);for(const k in a)a[k]+=e[k];return a},{k:0,p:0,c:0,l:0,fb:0});
-  $('#fDay').innerHTML=(its.length&&!its.every(noVals)?`<b>Soit</b> ${macroText(sumVals(its))}.`:'')+(gm.length?`<span class="muted" style="display:block">Quantités de tes repères ≈ ${macroText(ge,1)} (${gm.map(x=>x[1].toLowerCase()).join(', ')}). Seules les familles renseignées comptent, ce n'est pas un total à viser.</span>`:'');
+  $('#fTot').innerHTML=famBars(sumEst(its));
+  const tg=m=>mealTarget(m,its.filter(x=>x.m===m)),gm=MEALS.filter(([m])=>tg(m)),ge=gm.reduce((a,[m])=>{const e=tg(m);for(const k in a)a[k]+=e[k];return a},{k:0,p:0,c:0,l:0,fb:0});
+  $('#fDay').innerHTML=(its.length&&!its.every(noVals)?`<b>Soit</b> ${macroText(sumEst(its))}.`:'')+(gm.length?`<span class="muted" style="display:block">Consignes ≈ ${macroText(ge,1)} (${gm.map(x=>x[1].toLowerCase()).join(', ')}). Seules les familles renseignées comptent, ce n'est pas un total à viser.</span>`:'');
   const yi=dayItems(who,ymd(addDays(parseD(fday),-1)));
   $('#fMeals').innerHTML=MEALS.map(([m,l])=>{const mi=its.map((x,i)=>[x,i]).filter(([x])=>x.m===m),y=yi.filter(x=>x.m===m).length;
-    return `<div class="card"><h3>${l}</h3>${mealBox(m,mi.map(x=>x[0]))}${mi.length?`<ul class="list">${mi.map(([x,i])=>`<li class="row click" data-fitem="${i}"><div class="main"><div class="t">${esc(x.n)}</div><div class="s">${noParts(x)?'Plat composé : indique ce qu\'il contient':esc(FAM[famOf(x)]?.[0]||FG[x.g]||'Autre')}</div></div><div class="num" style="color:var(--ink)">${n1(num(x.q))} g${about(x)?`<br><small class="muted" style="font-size:13px">≈ ${esc(about(x))}</small>`:''}</div></li>`).join('')}</ul>`:''}<div class="bar-row" style="margin:8px 0 0"><button class="btn sm" data-fadd="${m}">Ajouter</button>${!mi.length&&y?`<button class="btn sm ghost" data-fcopy="${m}">Reprendre la veille (${y})</button>`:''}<button class="btn sm ghost" data-fgset="${m}">${hasGoal(m,mealGoal(m))?'Modifier le repère':'Repère'}</button></div></div>`}).join('');
+    return `<div class="card"><h3>${l}</h3>${mealBox(m,mi.map(x=>x[0]))}${mi.length?`<ul class="list">${mi.map(([x,i])=>`<li class="row click" data-fitem="${i}"><div class="main"><div class="t">${esc(x.n)}</div><div class="s">${noParts(x)?'Plat composé : indique ce qu\'il contient':noVals(x)?'Valeurs inconnues':itemText(x)}</div></div><div class="num" style="color:var(--ink)">${n1(num(x.q))} g${about(x)?`<br><small class="muted" style="font-size:13px">≈ ${esc(about(x))}</small>`:''}</div></li>`).join('')}</ul>`:''}<div class="bar-row" style="margin:8px 0 0"><button class="btn sm" data-fadd="${m}">Ajouter</button>${!mi.length&&y?`<button class="btn sm ghost" data-fcopy="${m}">Reprendre la veille (${y})</button>`:''}<button class="btn sm ghost" data-fgset="${m}">${hasGoal(m,mealGoal(m))?'Modifier le repère':'Repère'}</button></div></div>`}).join('');
   const days=[...Array(7)].map((_,i)=>ymd(addDays(parseD(fday),i-6)));
   $('#fWeekT').textContent=d===0?'7 derniers jours':'7 jours jusqu\'au '+fmtD(fday);
-  $('#fWeek').innerHTML=week7(days.map(x=>({d:x,n:dayItems(who,x).length,...dayFam(who,x)})),['p','f','v'].map(k=>[k,FAM[k][0],'g',FAM[k][2]]));
+  $('#fWeek').innerHTML=week7(days.map(x=>({d:x,n:dayItems(who,x).length,...sumEst(dayItems(who,x))})),[['p','p'],['f','c'],['v','fb']].map(([k,n])=>[n,NNAME[n],'g',FAM[k][2]]));
   /* valeurs nutritionnelles, repliées par défaut */
   const tot=sumVals(its),unk=its.filter(x=>(x.b||[])[0]==null).length;
   $('#fNut').innerHTML=NM.map(([k,l,u])=>`<div><span>${l}</span><b>${n0(tot[k])}<small> ${u}</small></b></div>`).join('');
