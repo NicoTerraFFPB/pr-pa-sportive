@@ -1269,7 +1269,7 @@ const SPEC={
   {k:'reason',l:'Motif',t:'text',w:1},{k:'report',l:'Compte rendu',t:'area',w:1},{k:'next',l:'Suite à donner',t:'text',w:1}],
  comps:[{k:'name',l:'Nom',t:'text',w:1,req:1},{k:'date',l:'Date',t:'date',req:1},{k:'time',l:'Heure',t:'time'},{k:'sport',l:'Sport',t:'sel',o:{course:'Course',frontenis:'Frontenis',autre:'Autre'}},{k:'format',l:'Distance ou format',t:'text',ph:'10 km, semi, tournoi double…'},
   {k:'place',l:'Lieu',t:'text'},{k:'status',l:'Statut',t:'sel',o:{inscrit:'Inscrit',envisage:'Envisagé',termine:'Terminé'}},{k:'goal',l:'Objectif',t:'text',w:1},{k:'result',l:'Résultat (temps, score)',t:'text'},{k:'rank',l:'Classement',t:'text'},{k:'notes',l:'Bilan',t:'area',w:1}],
- checkin:[{k:'date',l:'Date',t:'date',req:1},{k:'sleep',l:'Sommeil (heures)',t:'num',step:'0.25',min:0,max:14},{k:'sleepQ',l:'Qualité du sommeil',t:'sel',o:{'':'',1:'Très mauvaise',2:'Mauvaise',3:'Correcte',4:'Bonne',5:'Excellente'}},
+ checkin:[{k:'date',l:'Date',t:'date',req:1},{k:'sleep',l:'Sommeil',t:'hm',ph:'Ex. : 6h53'},{k:'sleepQ',l:'Qualité du sommeil',t:'sel',o:{'':'',1:'Très mauvaise',2:'Mauvaise',3:'Correcte',4:'Bonne',5:'Excellente'}},
   {k:'energy',l:'Énergie',t:'sel',o:{'':'',1:'Vidé',2:'Fatigué',3:'Normal',4:'En forme',5:'Plein d\'énergie'}},{k:'sore',l:'Courbatures',t:'sel',o:{'':'',1:'Aucune',2:'Légères',3:'Moyennes',4:'Fortes',5:'Très fortes'}},
   {k:'mood',l:'Moral',t:'sel',o:{'':'',1:'Au plus bas',2:'Bof',3:'Neutre',4:'Bon',5:'Excellent'}},{k:'hrv',l:'FC au repos (montre)',t:'num'},{k:'pain',l:'Douleur localisée',t:'text',w:1,ph:'Ex. : épaule droite, tendon d\'Achille…'},{k:'notes',l:'Notes',t:'area',w:1}],
  body:[{k:'date',l:'Date',t:'date',req:1},{k:'weight',l:'Poids (kg)',t:'num',step:'0.1'},{k:'fat',l:'Masse grasse (%)',t:'num',step:'0.1'},{k:'muscle',l:'Masse musculaire (kg)',t:'num',step:'0.1'},{k:'water',l:'Eau (%)',t:'num',step:'0.1'},{k:'visc',l:'Graisse viscérale',t:'num',step:'0.5'},{k:'src',l:'Mesuré avec',t:'arr',o:['Balance maison','Impédancemètre en salle','Diététicienne','DEXA']},{k:'notes',l:'Notes',t:'area',w:1}],
@@ -1280,6 +1280,7 @@ function exRow(x={}){return `<div class="exrow"><input class="exn" list="exlist"
 function field(f,v){const id='fld-'+f.k,lab=`<span>${esc(f.l)}</span>`;let inp;
   if(f.t==='sel')inp=`<select id="${id}" name="${f.k}">${opt(f.o,v??'')}</select>`;
   else if(f.t==='arr')inp=`<select id="${id}" name="${f.k}">${arrOpt(f.o,v)}</select>`;
+  else if(f.t==='hm')inp=`<input id="${id}" name="${f.k}" type="text" pattern="\\s*\\d{1,2}(\\s*[hH:]\\s*([0-5]?\\d)?\\s*|[.,]\\d+\\s*)?" title="Heures et minutes, par exemple 6h53" placeholder="${esc(f.ph)}" value="${num(v)?esc(hm(num(v)*60)):''}">`;
   else if(f.t==='area')inp=`<textarea id="${id}" name="${f.k}">${esc(v)}</textarea>`;
   else if(f.t==='axes'){const s=new Set(v||[]);return `<div class="f wide"${f.sp?` data-sp="${f.sp}"`:''}>${lab}<div class="checks">${Object.entries(AXES).map(([k,l])=>`<label><input type="checkbox" name="${f.k}" value="${k}"${s.has(k)?' checked':''}>${esc(l)}</label>`).join('')}</div></div>`}
   else if(f.t==='exos')return `<div class="f wide" data-sp="${f.sp}">${lab}<div class="exrows" id="exrows">${(v&&v.length?v:[{}]).map(exRow).join('')}</div><datalist id="exlist">${allExos().map(e=>`<option value="${esc(e.name)}">`).join('')}</datalist><button type="button" class="btn sm ghost" id="exadd" style="justify-self:start">Ajouter un exercice</button></div>`;
@@ -1295,10 +1296,12 @@ function openForm(col,item,kind){
   syncSport();$('#dlg').showModal();
 }
 function syncSport(){const s=$('#fld-sport')?.value;if(cur?.kind!=='sessions')return;$$('#dlgForm [data-sp]').forEach(e=>e.hidden=e.dataset.sp!==s)}
+/* « 6h53 », « 6:53 » ou « 6,9 » : gardé en heures décimales, comme avant */
+const hoursOf=t=>{const m=String(t).match(/^\s*(\d{1,2})\s*[hH:]\s*(\d{1,2})?\s*$/);const v=m?+m[1]+num(m[2])/60:num(t);return v?String(+v.toFixed(2)):''};
 function readForm(){const f=$('#dlgForm'),spec=SPEC[cur.kind],o={...cur.orig};
   spec.forEach(s=>{if(s.t==='axes')o[s.k]=$$(`#dlgForm input[name=${s.k}]:checked`).map(i=>i.value);
     else if(s.t==='exos')o.exos=$$('#exrows .exrow').map(r=>{const i=r.querySelectorAll('input');return{name:i[0].value.trim(),sets:i[1].value.trim(),reps:i[2].value.trim(),load:i[3].value.trim()}}).filter(x=>x.name);
-    else{const e=f.elements[s.k];if(e)o[s.k]=e.value.trim()}});
+    else{const e=f.elements[s.k];if(e)o[s.k]=s.t==='hm'?hoursOf(e.value):e.value.trim()}});
   if(cur.kind==='exos'){if(!o.axes.length)o.axes=['gainage']}
   else o.who=o.who||who;
   if(cur.kind==='axe'||cur.kind==='goal')o.kind=cur.kind;
