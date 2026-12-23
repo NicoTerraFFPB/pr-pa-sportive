@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Prépa sportive</title>
-<meta name="claude:search" content="Tableau de bord d'athlète et carnet d'entraînement pour deux sportifs, chacun avec son propre profil : séances de course à pied, de frontenis et de renforcement, plan de progression avec axes de travail et objectifs, suivi du poids et de la composition corporelle, rendez-vous santé, compétitions, repas en quantités d'aliments (viande, féculents, légumes…) avec les repères d'une diététicienne et les valeurs nutritionnelles à part et base d'exercices à faire à la maison. On y importe ses activités Strava (CSV ou GPX) on importe ses données Apple Watch (export Santé) et on échange son agenda au format .ics ou par copier-coller. Look sombre et translucide sur fond de montagnes : score de forme, charge d'entraînement, carte des muscles, calendrier de l'année et compte à rebours avant les compétitions.">
+<meta name="claude:search" content="Tableau de bord d'athlète et carnet d'entraînement pour deux sportifs, chacun avec son propre profil : séances de course à pied, de frontenis et de renforcement avec fiche d'exercices à suivre, plan de progression avec axes de travail et objectifs, suivi du poids et de la composition corporelle, rendez-vous santé, compétitions, repas en quantités d'aliments (viande, féculents, légumes…) avec les repères d'une diététicienne et les valeurs nutritionnelles à part et base d'exercices à faire à la maison. On y importe ses activités Strava (CSV ou GPX) on importe ses données Apple Watch (export Santé) et on échange son agenda au format .ics ou par copier-coller. Look sombre et translucide sur fond de montagnes : score de forme, charge d'entraînement, carte des muscles, calendrier de l'année et compte à rebours avant les compétitions.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -164,6 +164,21 @@ input[type=file]{font-size:15px;max-width:100%}
 .fd .hd{display:flex;align-items:center;gap:8px}.fd .hd h2{flex:1;margin:0;font-size:20px;text-align:start}
 .fres{list-style:none;margin:0 -16px;padding:0;overflow-y:auto;height:min(52vh,460px);overscroll-behavior:contain}
 .fres .s{font-size:14px}
+/* fiche de séance */
+.fiche{padding:0 16px;display:grid;gap:12px}
+.fiche .hd{position:sticky;top:0;z-index:2;background:var(--solid);display:flex;align-items:flex-start;gap:10px;padding:16px 0 10px}
+.fiche .hd>div{flex:1;min-width:0}.fiche .hd h2{margin:0;text-align:start;font-size:22px;overflow-wrap:anywhere}.fiche .hd p{margin:2px 0 0}
+.fxs{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.fx{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}
+.fx.ok{border-color:var(--ok)}
+.fx h3{margin:0;font-size:18px;overflow-wrap:anywhere}.fx p{margin:0}
+.fx .dose{font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.fx .tags{display:flex;gap:4px;flex-wrap:wrap}
+.fx .tags span{font-size:12px;font-weight:600;border-radius:6px;padding:1px 7px;background:var(--fill);color:var(--mut)}
+.fsets{display:flex;gap:8px;flex-wrap:wrap}
+.fsets button{min-width:44px;height:44px;border-radius:22px;border:1.5px solid var(--line);background:var(--fill);font-weight:600;padding:0 12px}
+.fsets button[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#08210f}
+.fx .ld{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px;color:var(--mut)}.fx .ld input{width:120px;color:var(--ink)}
 /* feuille modale */
 dialog{border:1px solid var(--line);border-radius:18px;padding:0;max-width:640px;width:calc(100% - 24px);background:var(--solid);color:var(--ink);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 dialog::backdrop{background:rgba(0,0,0,.4)}
@@ -402,6 +417,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 </div></main></section>
 
 <dialog id="fdlg" aria-label="Ajouter un aliment"><div id="fdlgBody"></div></dialog>
+<dialog id="sdlg" aria-labelledby="ficheT"><div id="sdlgBody"></div></dialog>
 <dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
 <div id="toast" role="status"></div>
 
@@ -641,7 +657,7 @@ function sessDesc(s){const b=[];if(s.dur)b.push(hm(num(s.dur)));
   if(s.rpe)b.push('RPE '+s.rpe);return b.join(' · ')}
 function sessTitle(s){return s.title||(s.sport==='course'?(s.runType||'Course'):s.sport==='frontenis'?(s.format||'Frontenis'):s.sport==='renfo'?'Renforcement':'Séance')}
 function rowSession(s){const sp=SPORTS[s.sport]||SPORTS.autre;
-  return `<li class="row click" data-edit="sessions:${esc(s.id)}"><span class="dot" style="background:${sp.c}"></span><div class="main"><div class="t">${esc(sessTitle(s))}${s.status==='prevue'?' <span class="pill">prévue</span>':''}${s.src?' <span class="pill">'+({strava:'Strava',apple:'Apple Watch','30mfrance':'30m France'}[s.src]||'')+'</span>':''}</div><div class="s">${esc(fmtD(s.date))}${s.time?' '+esc(s.time):''} · ${esc(sp.l)}${sessDesc(s)?' · '+esc(sessDesc(s)):''}</div></div></li>`}
+  return `<li class="row click" data-edit="sessions:${esc(s.id)}"><span class="dot" style="background:${sp.c}"></span><div class="main"><div class="t">${esc(sessTitle(s))}${s.status==='prevue'?' <span class="pill">prévue</span>':''}${hasFiche(s)?' <span class="pill">fiche</span>':''}${s.src?' <span class="pill">'+({strava:'Strava',apple:'Apple Watch','30mfrance':'30m France'}[s.src]||'')+'</span>':''}</div><div class="s">${esc(fmtD(s.date))}${s.time?' '+esc(s.time):''} · ${esc(sp.l)}${sessDesc(s)?' · '+esc(sessDesc(s)):''}</div></div></li>`}
 
 function weekStats(start,list){const end=addDays(start,7);const w=list.filter(s=>s.status!=='prevue'&&parseD(s.date)>=start&&parseD(s.date)<end);
   const by={course:0,frontenis:0,renfo:0,autre:0};w.forEach(s=>by[s.sport in by?s.sport:'autre']++);
@@ -1164,7 +1180,8 @@ function readForm(){const f=$('#dlgForm'),spec=SPEC[cur.kind],o={...cur.orig};
   if(cur.kind==='axe'||cur.kind==='goal')o.kind=cur.kind;
   if(cur.kind==='checkin'){o.id=o.who+'-'+o.date;return o}
   o.id=o.id||cur.id||(cur.id=uid());return o}
-$('#dlgForm').addEventListener('submit',async e=>{e.preventDefault();if(!$('#dlgForm').reportValidity())return;const o=readForm(),col=cur.col;$('#dlg').close();cur=null;if(await put(col,o))toast('Enregistré')});
+$('#dlgForm').addEventListener('submit',async e=>{e.preventDefault();if(!$('#dlgForm').reportValidity())return;const o=readForm(),col=cur.col;$('#dlg').close();cur=null;const back=ficheBack;ficheBack=null;
+  const saved=put(col,o);if(col==='sessions')openFiche(o.id);else if(col==='exos'&&back)openFiche(back);if(await saved)toast('Enregistré')});
 $('#dlgForm').addEventListener('click',e=>{const t=e.target;
   if(t.id==='dlgCancel'){$('#dlg').close();cur=null}
   if(t.id==='dlgDel'){if(t.dataset.sure){const {col,id}=cur;$('#dlg').close();cur=null;del(col,id);toast('Supprimé')}else{t.dataset.sure=1;t.textContent='Confirmer la suppression'}}
@@ -1173,13 +1190,51 @@ $('#dlgForm').addEventListener('click',e=>{const t=e.target;
   if(t.matches('[data-exdel]'))t.closest('.exrow').remove()});
 $('#dlgForm').addEventListener('change',e=>{if(e.target.id==='fld-sport')syncSport();
   if(cur?.kind==='sessions'&&e.target.classList.contains('exn')){const x=allExos().find(z=>z.name===e.target.value);const r=e.target.closest('.exrow').querySelectorAll('input');if(x&&!r[1].value){const m=x.dose.match(/^(\d+)\s*×\s*(.+)$/);if(m){r[1].value=m[1];r[2].value=m[2]}}}});
-$('#dlg').addEventListener('close',()=>{cur=null});
+$('#dlg').addEventListener('close',()=>{cur=null;const b=ficheBack;ficheBack=null;if(b)openFiche(b)});
+
+/* ---------- fiche de séance : les exercices choisis, à suivre pendant l'entraînement ---------- */
+const hasFiche=s=>s?.sport==='renfo'&&s.exos?.length>0;
+const exoKey=n=>String(n||'').trim().toLowerCase();
+const findExo=n=>[...data.exos.values(),...LIB].find(e=>exoKey(e.name)===exoKey(n));
+const setsOf=x=>Math.max(1,Math.min(12,Math.round(num(x.sets))||1));
+let fiche=null,ficheBack=null;
+/* séries cochées : gardées sur l'appareil, pour les retrouver si l'iPhone recharge la page */
+const FKEY='prepa-fiche';
+let ticks=(()=>{try{return JSON.parse(localStorage.getItem(FKEY))||{}}catch(e){return {}}})();
+function saveTicks(){const k=Object.keys(ticks);k.slice(0,Math.max(0,k.length-20)).forEach(x=>delete ticks[x]);try{localStorage.setItem(FKEY,JSON.stringify(ticks))}catch(e){}}
+const tickKey=(s,i)=>exoKey(s.exos[i].name)+'#'+s.exos.slice(0,i).filter(x=>exoKey(x.name)===exoKey(s.exos[i].name)).length;
+const ticked=(s,i)=>Math.min(setsOf(s.exos[i]),ticks[s.id]?.[tickKey(s,i)]||0);
+function lastLoad(s,name){const p=[...data.sessions.values()].filter(z=>z.who===s.who&&z.id!==s.id&&done(z)&&z.date<=s.date&&z.exos?.length).sort((a,b)=>b.date.localeCompare(a.date));
+  for(const z of p){const x=z.exos.find(e=>exoKey(e.name)===exoKey(name)&&e.load);if(x)return x.load+' le '+fmtD(z.date)}return ''}
+function openFiche(id){if(!hasFiche(data.sessions.get(id)))return;fiche=id;drawFiche();if(!$('#sdlg').open)$('#sdlg').showModal();$('#sdlg').scrollTop=0}
+function ficheCount(s){const n=s.exos.filter((x,i)=>ticked(s,i)>=setsOf(x)).length,t=s.exos.length;return n?`${n} sur ${t} terminé${n>1?'s':''}`:`${t} exercice${t>1?'s':''}`}
+function drawFiche(){const s=data.sessions.get(fiche);if(!hasFiche(s)){$('#sdlg').close();return}
+  $('#sdlgBody').innerHTML=`<div class="fiche"><div class="hd"><div><h2 id="ficheT">${esc(sessTitle(s))}</h2><p class="small muted">${esc([fmtD(s.date)+(s.time?' '+s.time:''),s.place,num(s.dur)?hm(num(s.dur)):''].filter(Boolean).join(' · '))}</p><p class="small muted" id="ficheN" role="status">${ficheCount(s)}</p></div><button class="btn sm ghost" data-fi="close">Fermer</button></div>
+  ${s.notes?`<p class="small" style="margin:0;white-space:pre-line">${esc(s.notes)}</p>`:''}
+  <ol class="fxs">${s.exos.map((x,i)=>{const e=findExo(x.name),n=setsOf(x),k=ticked(s,i),last=lastLoad(s,x.name),dose=[x.sets,x.reps].filter(Boolean).join(' × ')||e?.dose||'';
+    return `<li class="fx${k>=n?' ok':''}" data-fx="${i}"><h3>${i+1}. ${esc(x.name)}</h3>${dose?`<div class="dose">${esc(dose)}${x.sets&&!x.reps?' séries':''}</div>`:''}
+    ${e?.cue?`<p>${esc(e.cue)}</p>`:`<p class="small muted">Pas encore de consigne pour cet exercice.</p><div><button class="btn sm ghost" data-fi="cue">Ajouter la consigne</button></div>`}
+    ${e?`<div class="tags"><span>${esc(EQ[e.eq]||e.eq||'')}</span>${(e.axes||[]).map(a=>`<span>${esc(AXES[a]||a)}</span>`).join('')}</div>`:''}
+    <div class="fsets">${[...Array(n)].map((_,j)=>`<button data-fi="set" data-n="${j+1}" aria-pressed="${j<k}" aria-label="${n>1?'Série '+(j+1):'Exercice fait'}">${n>1?j+1:'Fait'}</button>`).join('')}</div>
+    <label class="ld">Charge <input type="text" data-fload value="${esc(x.load)}" placeholder="Ex. : 12 kg">${last?`<span>Dernière fois : ${esc(last)}</span>`:''}</label></li>`}).join('')}</ol>
+  <div class="actions"><button class="btn ghost" data-fi="edit">Modifier</button><span class="grow"></span>${s.status==='prevue'?'<button class="btn" data-fi="done">Séance terminée</button>':''}</div></div>`}
+$('#sdlg').addEventListener('click',async e=>{const b=e.target.closest('[data-fi]');if(!b)return;const s=data.sessions.get(fiche),act=b.dataset.fi;
+  if(act==='close'||!s){$('#sdlg').close();return}
+  const li=b.closest('[data-fx]'),i=li?+li.dataset.fx:-1;
+  if(act==='set'){if(!s.exos[i])return;const j=+b.dataset.n,k=ticked(s,i)===j?j-1:j;const m=ticks[s.id]||{};m[tickKey(s,i)]=k;delete ticks[s.id];ticks[s.id]=m;saveTicks();
+    li.querySelectorAll('[data-fi=set]').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.n<=k));li.classList.toggle('ok',k>=setsOf(s.exos[i]));$('#ficheN').textContent=ficheCount(s)}
+  else if(act==='edit'){$('#sdlg').close();openForm('sessions',structuredClone(s))}
+  else if(act==='cue'){const x=s.exos[i],own=findExo(x.name);ficheBack=s.id;$('#sdlg').close();
+    openForm('exos',own?structuredClone(own):{name:x.name,eq:'aucun',dose:[x.sets,x.reps].filter(Boolean).join(' × ')})}
+  else if(act==='done'){const o=structuredClone(s);o.status='faite';if(o.date>today())o.date=today();$('#sdlg').close();if(await put('sessions',o))toast('Séance enregistrée comme faite')}});
+$('#sdlg').addEventListener('change',async e=>{if(!('fload' in e.target.dataset))return;const s=data.sessions.get(fiche),i=+e.target.closest('[data-fx]').dataset.fx;if(!s?.exos?.[i])return;
+  const o=structuredClone(s);o.exos[i].load=e.target.value.trim();if(await put('sessions',o))toast('Charge enregistrée')});
 
 /* ---------- événements globaux ---------- */
 document.addEventListener('click',e=>{const t=e.target.closest('[data-who],[data-new],[data-edit],[data-sf],[data-ef],[data-tray],[data-go]');if(!t)return;
   if(t.dataset.who){who=t.dataset.who;try{localStorage.setItem('prepa-who',who)}catch(e){}tray=[];render()}
   else if(t.dataset.new){const n=t.dataset.new;const base={date:today()};if(n==='session')openForm('sessions',{...base,sport:'course',status:'faite'},'sessions');else if(n==='axe'||n==='goal')openForm('plan',{status:'encours',prio:'2',sport:'frontenis'},n);else if(n==='health')openForm('health',{...base,type:'kine'});else if(n==='comp')openForm('comps',{...base,status:'inscrit',sport:'course'});else if(n==='exo')openForm('exos',{eq:'aucun'});else if(n==='checkin'){const id=who+'-'+today();openForm('checkin',data.checkin.has(id)?structuredClone(data.checkin.get(id)):{id,date:today()})}else if(n==='body'){const l=mine('body').sort((a,b)=>b.date.localeCompare(a.date))[0];openForm('body',{...base,src:l?.src||''})}}
-  else if(t.dataset.edit){const [c,id]=t.dataset.edit.split(':');const it=data[c]?.get(id);if(it)openForm(c,structuredClone(it))}
+  else if(t.dataset.edit){const [c,id]=t.dataset.edit.split(':');const it=data[c]?.get(id);if(c==='sessions'&&hasFiche(it))openFiche(id);else if(it)openForm(c,structuredClone(it))}
   else if(t.dataset.sf){sFilter=t.dataset.sf;renderSessions()}
   else if(t.dataset.ef){eAxis=t.dataset.ef;renderExos()}
   else if(t.dataset.tray){const x=allExos().find(z=>z.id===t.dataset.tray);const i=tray.findIndex(z=>z.name===x.name);i>=0?tray.splice(i,1):tray.push({name:x.name,dose:x.dose});renderExos()}
